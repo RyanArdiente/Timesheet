@@ -27,7 +27,7 @@ namespace Timesheet.Data
 
         private SqliteConnection CreateConnection() => new SqliteConnection(_connectionString);
 
-        public void InitializeDatabase()
+        public async Task InitializeDatabase()
         {
             using var connection = CreateConnection();
             connection.Open();

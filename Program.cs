@@ -17,6 +17,30 @@ namespace Timesheet
             // see https://aka.ms/applicationconfiguration.
             ApplicationConfiguration.Initialize();
 
+            var services = new ServiceCollection();
+            ConfigureServices(services);
+
+            using var serviceProvider = services.BuildServiceProvider();
+
+            try
+            {
+                var dbInit = serviceProvider.GetRequiredService<DatabaseInit>();
+                await dbInit.InitializeDatabase();
+
+                var mainForm = serviceProvider.GetRequiredService<MainForm>();
+                Application.Run(mainForm);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"Failed to initialize database: {ex.Message}",
+                    "Startup Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+        }
+        private static void ConfigureServices(IServiceCollection services)
+        {
             // 1. Load appsettings.json from the executable's directory
             IConfiguration config = new ConfigurationBuilder()
                 .SetBasePath(AppContext.BaseDirectory)
@@ -36,41 +60,7 @@ namespace Timesheet
             Directory.CreateDirectory(fullFolderPath);
 
 
-            // 5. Pass the resolved database path into your main form
-            Application.Run(new MainForm());
-
-
-            var service = new ServiceCollection();
-            ConfigureServices(services, fullDbPath);
-
-            using var serviceProvider = services.BuildServiceProvider();
-
-            try
-            {
-                var dbInit = serviceProvider.GetRequiredService<DatabaseInit>();
-                await dbInit.InitializeAsync();
-
-                var mainForm = serviceProvider.GetRequiredService<MainForm>();
-                Application.Run(mainForm);
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(
-                    $"Failed to initialize database: {ex.Message}",
-                    "Startup Error",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Error);
-            }
-        }
-        private static void ConfigureServices(IServiceCollection services,)
-        {
-            // Store SQLite DB in %LocalAppData%\YourAppName\app.db
-            var appDataFolder = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Timesheet");
-            Directory.CreateDirectory(appDataFolder);
-
-            var dbPath = Path.Combine(appDataFolder, "Timesheet.db");
+            var dbPath = Path.Combine(fullFolderPath, "Timesheet.db");
             var connectionString = $"Data Source={dbPath};Foreign Keys=True;";
 
             // Data Layer
