@@ -41,11 +41,10 @@ namespace Timesheet.Data
             CreateTables(connection, transaction);
 
             //2. Create Seed Data
-            SeedPositionRateData(connection, transaction);
-            SeedPositionTypeData(connection, transaction);
-            SeedPositionData(connection, transaction);
-            SeedSchoolTypeData(connection, transaction);
             SeedSchoolData(connection, transaction);
+            SeedSubstituteCodeData(connection, transaction);
+            SeedPositionRateData(connection, transaction);
+            SeedPositionData(connection, transaction);
             
             //3. Commit and save everything
             transaction.Commit();
@@ -54,53 +53,36 @@ namespace Timesheet.Data
         private static void CreateTables(SqliteConnection conn, SqliteTransaction tx)
         {
             conn.Execute("""
-                CREATE TABLE IF NOT EXISTS SchoolType (
-                    SchoolTypeId INTEGER PRIMARY KEY AUTOINCREMENT,
-                    Name TEXT NOT NULL,
-                    IsActive INTEGER NOT NULL DEFAULT 1 CHECK (IsActive IN (0,1))
-                );
 
                 CREATE TABLE IF NOT EXISTS School (
                     SchoolId INTEGER PRIMARY KEY AUTOINCREMENT,
-                    SchoolTypeId INTEGER NOT NULL,
+                    SchoolType TEXT NOT NULL,
                     Name TEXT NOT NULL,
                     IsActive INTEGER NOT NULL DEFAULT 1 CHECK (IsActive IN (0,1))
-                    FOREIGN KEY (SchoolTypeId) REFERENCES SchoolType(SchoolTypeId)
-                        ON DELETE CASCADE
                 );
 
                 CREATE TABLE IF NOT EXISTS SubstituteCode (
-                    SubstituteId INTEGER PRIMARY KEY AUTOINCREMENT,
+                    SubstituteCodeId INTEGER PRIMARY KEY AUTOINCREMENT,
                     Name TEXT NOT NULL,
-                    IsActive INTEGER NOT NULL DEFAULT 1 CHECK (IsActive IN (0,1))
+                    SchoolId INTEGER NOT NULL,
+                    IsActive INTEGER NOT NULL DEFAULT 1 CHECK (IsActive IN (0,1)),
+                    FOREIGN KEY (SchoolId) REFERENCES School(SchoolId)
+                        ON DELETE NO ACTION            
                 );
 
                 CREATE TABLE IF NOT EXISTS PositionRate (
                     PositionRateId INTEGER PRIMARY KEY AUTOINCREMENT,
                     HourlyRate REAL NOT NULL,
                     IsActive INTEGER NOT NULL DEFAULT 1 CHECK (IsActive IN (0,1))
-                );
-
-                CREATE TABLE IF NOT EXISTS PositionType (
-                    PositionTypeId INTEGER PRIMARY KEY AUTOINCREMENT,
-                    Name Text NOT NULL,
-                    IsActive INTEGER NOT NULL DEFAULT 1 CHECK (IsActive IN (0,1))
-                );
-
-                CREATE TABLE IF NOT EXISTS SubstituteCode (
-                    SubstituteCodeId INTEGER PRIMARY KEY AUTOINCREMENT,
-                    Name Text NOT NULL,
-                    IsActive INTEGER NOT NULL DEFAULT 1 CHECK (IsActive IN (0,1))
-                );
+                );         
 
                 CREATE TABLE IF NOT EXISTS Position (
                     PositionId INTEGER PRIMARY KEY AUTOINCREMENT,
                     Name TEXT NOT NULL,
-                    PostionType INTEGER NOT NULL,
                     PositionRateId INTEGER NOT NULL,
                     IsActive INTEGER NOT NULL DEFAULT 1 CHECK (IsActive IN (0,1)),
                     FOREIGN KEY (PositionRateId) REFERENCES PositionRate(PositionRateId)
-                        ON DELETE CASCADE
+                        ON DELETE NO ACTION
                 );
 
                 CREATE TABLE IF NOT EXISTS Hours (
@@ -110,95 +92,84 @@ namespace Timesheet.Data
                     HoursWorked INTEGER NOT NULL,
                     TimesheetFormattedHours REAL NOT NULL,
                     PositionId INTEGER NOT NULL,
-                    FOREIGN KEY (PositionId) REFERENCES Position(PositionId)
-                        ON DELETE CASCADE
+                    FOREIGN KEY (PositionId) REFERENCES Position(PositionId) ON DELETE NO ACTION,
+                    FOREIGN KEY (SchoolId) REFERENCES School(SchoolId) ON DELETE NO ACTION,
                 );
 
             """, transaction: tx);
         }
+
         private static void SeedSchoolData(SqliteConnection conn, SqliteTransaction tx)
         {
-            var categories = new[]
+            var schools = new List<School>()
             {
-                new { Name = "General" },
-                new { Name = "Work" },
-                new { Name = "Personal" }
+                new School { SchoolType = "Elementary", Name = "Buena Vista", IsActive = true }
             };
 
             conn.Execute(
-                "INSERT OR IGNORE INTO Categories (Name) VALUES (@Name);",
-                categories,
+                "INSERT OR IGNORE INTO School " +
+                "(SchoolType, Name, IsActive) VALUES (@SchoolType, @Name, @IsActive);",
+                schools,
                 transaction: tx);
         }
-
-        private static void SeedSchoolTypeData(SqliteConnection conn, SqliteTransaction tx)
+        private static void SeedSubstituteCodeData(SqliteConnection conn, SqliteTransaction tx)
         {
-            var schoolTypes = new List<SchoolType>() 
+            var substituteCodes = new List<SubstituteCode>()
             {
-
-                new SchoolType { Name = "Elementary", IsActive = true },
-                new SchoolType { Name = "Middle School", IsActive = true  },
-                new SchoolType { Name = "High School", IsActive = true  }
+                new SubstituteCode{ Name = "Vacancy", SchoolId = 0, IsActive=true },
+                new SubstituteCode{ Name = "Melissa Gomez", SchoolId = 0, IsActive=true },
+                new SubstituteCode{ Name = "Monica Harnden", SchoolId = 0, IsActive=true },
+                new SubstituteCode{ Name = "Belinda Machado", SchoolId = 0, IsActive=true },
+                new SubstituteCode{ Name = "Vividiana Myuzka", SchoolId = 0, IsActive=true },
+                new SubstituteCode{ Name = "Brandon Gregory", SchoolId = 0, IsActive=true },
+                new SubstituteCode{ Name = "Brittany Signorelli", SchoolId = 0, IsActive=true },
+                new SubstituteCode{ Name = "Isabel X", SchoolId = 0, IsActive=true },
+                new SubstituteCode{ Name = "Dama Aleman", SchoolId = 0, IsActive=true },
+                new SubstituteCode{ Name = "Stephanie Greene", SchoolId = 0, IsActive=true },
+                new SubstituteCode{ Name = "Sara Lee", SchoolId = 0, IsActive=true },
+                new SubstituteCode{ Name = "Ruth Kane", SchoolId = 0, IsActive=true },
+                new SubstituteCode{ Name = "Jenny Parr", SchoolId = 0, IsActive=true },
+                new SubstituteCode{ Name = "Fernando X", SchoolId = 0, IsActive=true }
             };
 
             conn.Execute(
-                "INSERT OR IGNORE INTO SchoolType" +
-                " (Name, IsActive) VALUES (@Name, @IsActive) ;",
-                schoolTypes,
+                "INSERT OR IGNORE INTO SubstituteCode" +
+                " (Name, SchoolId, IsActive) VALUES (@Name, SchoolId, @IsActive);",
+                substituteCodes,
+                transaction: tx);
+        }
+        private static void SeedPositionRateData(SqliteConnection conn, SqliteTransaction tx)
+        {
+            var positionRates = new List<PositionRate>()
+            {
+                new PositionRate { HourlyRate = 19.48, IsActive = true }, //Administrative
+                new PositionRate { HourlyRate = 17.11, IsActive = true  }, //SSA
+                new PositionRate { HourlyRate = 17.54, IsActive = true  }, //Para
+                new PositionRate { HourlyRate = 18.89, IsActive = true  } //Parasped
+            };
+
+            conn.Execute(
+                "INSERT OR IGNORE INTO PositionRate" +
+                " (HourlyRate, IsActive) VALUES (@HourlyRate, @IsActive);",
+                positionRates,
                 transaction: tx);
         }
         private static void SeedPositionData(SqliteConnection conn, SqliteTransaction tx)
         {
-
-        }
-        private static void SeedPositionRateData(SqliteConnection conn, SqliteTransaction tx)
-        {
-            var schoolTypes = new List<PositionType>()
+            var positionData = new List<Position>()
             {
+                new Position { Name = "Administrative Assistant 1", PositionRateId = 0, IsActive = true},
+                new Position { Name = "Student Supervison Aide", PositionRateId = 1, IsActive = true},
+                new Position { Name = "Paraeducator", PositionRateId = 2, IsActive = true},
+                new Position { Name = "Paraeducator-Special Education", PositionRateId = 3, IsActive = true},
 
-                new PositionType { Name = "Clerical", IsActive = true },
-                new PositionType { Name = "Student Supervison Aide", IsActive = true  },
-                new PositionType { Name = "Paraeducator", IsActive = true  },
-                new PositionType { Name = "Paraeducator-Special Education", IsActive = true  }
             };
-
             conn.Execute(
-                "INSERT OR IGNORE INTO PositionType" +
-                " (Name, IsActive) VALUES (@Name, @IsActive) ;",
-                schoolTypes,
-                transaction: tx);
-        }
-        private static void SeedPositionTypeData(SqliteConnection conn, SqliteTransaction tx)
-        {
-            var schoolTypes = new List<PositionType>()
-            {
-
-                new PositionType { Name = "Clerical", IsActive = true },
-                new PositionType { Name = "Student Supervison Aide", IsActive = true  },
-                new PositionType { Name = "Paraeducator", IsActive = true  },
-                new PositionType { Name = "Paraeducator-Special Education", IsActive = true  }
-            };
-
-            conn.Execute(
-                "INSERT OR IGNORE INTO PositionType" +
-                " (Name, IsActive) VALUES (@Name, @IsActive) ;",
-                schoolTypes,
+                "INSERT OR IGNORE INTO Position" +
+                " (Name, PositionRateId, IsActive) VALUES (@Name, @PositionRateId, @IsActive);",
+                positionData,
                 transaction: tx);
         }
         #endregion
-
-        public async Task<IEnumerable<Note>> GetNotesAsync()
-        {
-            using var connection = CreateConnection();
-            return await connection.QueryAsync<Note>("SELECT Id, Title FROM Notes;");
-        }
-
-        public async Task AddNoteAsync(string title)
-        {
-            using var connection = CreateConnection();
-            await connection.ExecuteAsync(
-                "INSERT INTO Notes (Title) VALUES (@Title);",
-                new { Title = title });
-        }
     }
 }
