@@ -13,19 +13,40 @@ namespace Timesheet
         [STAThread]
         static async Task Main()
         {
-            // To customize application configuration such as set high DPI settings or default font,
-            // see https://aka.ms/applicationconfiguration.
+            try
+            {
             ApplicationConfiguration.Initialize();
 
             var services = new ServiceCollection();
-            ConfigureServices(services);
+                // 1. Load appsettings.json from the executable's directory
+                IConfiguration config = new ConfigurationBuilder()
+                    .SetBasePath(Directory.GetCurrentDirectory())
+                    .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
+                    .Build();
 
+                // 2. Resolve the OneDrive root path
+                string oneDriveRoot = config["DatabaseSettings:OneDriveFolder"] ?? "";
+
+                // 3. Read nested folder and filename (TrimStart prevents root-path bugs)
+                string subFolder = (config["DatabaseSettings:OneDriveSubfolder"] ?? "").TrimStart('/', '\\');
+                string fileName = config["DatabaseSettings:DatabaseFileName"] ?? "Timesheet.db";
+
+                // 4. Create the nested directory tree and build the full file path
+                string fullFolderPath = Path.Combine(oneDriveRoot, subFolder);
+                Directory.CreateDirectory(fullFolderPath);
+
+
+                var dbPath = Path.Combine(fullFolderPath, fileName);
+                var connectionString = $"Data Source={dbPath};Foreign Keys=True;";
+            // To customize application configuration such as set high DPI settings or default font,
+            // see https://aka.ms/applicationconfiguration.
+
+            ConfigureServices(services, connectionString);
             using var serviceProvider = services.BuildServiceProvider();
 
-            try
-            {
+
                 var dbInit = serviceProvider.GetRequiredService<DatabaseInit>();
-                await dbInit.InitializeDatabase();
+                dbInit.InitializeDatabase(connectionString);
 
                 var mainForm = serviceProvider.GetRequiredService<MainForm>();
                 Application.Run(mainForm);
@@ -39,30 +60,8 @@ namespace Timesheet
                     MessageBoxIcon.Error);
             }
         }
-        private static void ConfigureServices(IServiceCollection services)
+        private static void ConfigureServices(IServiceCollection services, string connectionString)
         {
-            // 1. Load appsettings.json from the executable's directory
-            IConfiguration config = new ConfigurationBuilder()
-                .SetBasePath(AppContext.BaseDirectory)
-                .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
-                .Build();
-
-            // 2. Resolve the OneDrive root path
-            string oneDriveRoot = Environment.GetEnvironmentVariable("Environment")
-                                  ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "OneDrive");
-
-            // 3. Read nested folder and filename (TrimStart prevents root-path bugs)
-            string subFolder = (config["DatabaseSettings:OneDriveSubfolder"] ?? "").TrimStart('/', '\\');
-            string fileName = config["DatabaseSettings:DatabaseFileName"] ?? "appdata.db";
-
-            // 4. Create the nested directory tree and build the full file path
-            string fullFolderPath = Path.Combine(oneDriveRoot, subFolder);
-            Directory.CreateDirectory(fullFolderPath);
-
-
-            var dbPath = Path.Combine(fullFolderPath, "Timesheet.db");
-            var connectionString = $"Data Source={dbPath};Foreign Keys=True;";
-
             // Data Layer
             services.AddSingleton<IDbConnectionFactory>(_ => new SqliteConnectionFactory(connectionString));
             services.AddTransient<IDapperProvider, DapperProvider>();

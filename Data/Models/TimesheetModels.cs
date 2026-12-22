@@ -48,7 +48,7 @@ public class Position
 }
 public class PositionRate
 {
-    public int PostionRateId { get; set; }
+    public int PositionRateId { get; set; }
     public double HourlyRate {  get; set; }
     public bool IsActive { get; set; } = true;
 
